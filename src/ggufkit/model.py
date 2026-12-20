@@ -288,11 +288,25 @@ def _merge(paths: list[Path], readers: list[GGUFReader]) -> Model:
             raise ModelError(msg)
 
     fields: OrderedDict[str, ReaderField] = OrderedDict()
-    for reader in readers:
+    for index, reader in enumerate(readers):
+        shard_no = reader.fields.get(Keys.Split.LLM_KV_SPLIT_NO)
+        if shard_no is not None:
+            number = int(shard_no.contents())
+            if number != index:
+                msg = f"{paths[index].name} declares split.no={number} but expected {index}"
+                raise ModelError(msg)
+
         for name, f in reader.fields.items():
             fields.setdefault(name, f)
 
     tensors = [t for reader in readers for t in reader.tensors]
+    total = readers[0].fields.get(Keys.Split.LLM_KV_SPLIT_TENSORS_COUNT)
+    if total is not None:
+        count = int(total.contents())
+        if count != len(tensors):
+            msg = f"{paths[0].name} declares {count} tensors but {len(tensors)} were found"
+            raise ModelError(msg)
+
     seen: set[str] = set()
     for t in tensors:
         if t.name in seen:
