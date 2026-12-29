@@ -41,6 +41,25 @@ def test_declared_shard_count_must_match(tmp_path: Path) -> None:
         open_model(lonely)
 
 
+def test_shard_index_must_match_position(tmp_path: Path) -> None:
+    first = tmp_path / "m-00001-of-00002.gguf"
+    second = tmp_path / "m-00002-of-00002.gguf"
+    write_gguf(first, kv={"split.no": 0, "split.count": 2})
+    write_gguf(second, kv={"split.no": 0})
+    with pytest.raises(ModelError, match=r"m-00002-of-00002\.gguf.*split\.no.*0.*1"):
+        open_model(first)
+
+
+def test_declared_tensor_count_must_match_all_shards(tmp_path: Path) -> None:
+    first = tmp_path / "m-00001-of-00002.gguf"
+    second = tmp_path / "m-00002-of-00002.gguf"
+    tensors = list(tiny_tensors().items())
+    write_gguf(first, kv={"split.tensors.count": 3}, tensors=dict(tensors[:1]))
+    write_gguf(second, tensors=dict(tensors[1:2]))
+    with pytest.raises(ModelError, match=r"m-00001-of-00002\.gguf.*3 tensors.*2"):
+        open_model(first)
+
+
 def test_model_properties(tiny_gguf: Path) -> None:
     with open_model(tiny_gguf) as model:
         assert model.architecture == "llama"
