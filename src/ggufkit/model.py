@@ -182,7 +182,11 @@ def shard_paths(path: str | Path) -> list[Path]:
         msg = f"{path.name}: shard {number} of {count} is not a valid shard number"
         raise ModelError(msg)
     stem = match["stem"]
-    paths = [path.with_name(f"{stem}-{i:05d}-of-{count:05d}.gguf") for i in range(1, count + 1)]
+    suffix = path.suffix
+    paths = [
+        path.with_name(f"{stem}-{i:05d}-of-{count:05d}{suffix}")
+        for i in range(1, count + 1)
+    ]
     missing = [p.name for p in paths if not p.is_file()]
     if missing:
         msg = f"{path.name} is shard {int(match['no'])} of {count} but these shards are missing: {', '.join(missing)}"
